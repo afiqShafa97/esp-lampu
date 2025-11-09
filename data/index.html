@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AFIQ ESP</title>
+  <link rel="stylesheet" href="/style.css?v=7" />
+</head>
+<body>
+  <div class="wrap">
+    <header class="header">
+      <div class="wave-title">
+        <span class="wave">🐟</span>
+        <h1>Afiq ESP Lampu Otomatis</h1>
+      </div>
+      <p class="muted">Untuk mengontrol lampu.</p>
+      <p><strong>IP:</strong> <span id="ip" class="ip">(same as in address bar)</span></p>
+    </header>
+
+    <section class="card">
+      <h3>Waktu sekarang (UTC+7)</h3>
+      <p id="time" class="time">--:--:--</p>
+      <p id="sync" class="muted small">Jam: belum diketahui</p>
+    </section>
+
+    <section class="card">
+      <h3>Posisi lampu sekarang</h3>
+      <div class="row">
+        <label class="switch">
+          <input id="d1switch" type="checkbox" />
+          <span class="slider"></span>
+        </label>
+        <span id="d1state" class="state">--</span>
+      </div>
+      <p class="muted small">Menampilkan kondisi relay pada lampu (disinkron tiap detik). Geser untuk NYALA/MATI.</p>
+    </section>
+
+    <section class="card">
+      <h3>Setel Alarm</h3>
+
+      <div class="subcard">
+        <h4>Waktu Lampu Menyala</h4>
+        <div class="time-grid">
+          <div class="time-block">
+            <label class="time-label" for="t1">Waktu 1</label>
+            <input id="t1" type="time" min="00:00" max="23:59" step="60" />
+            <label class="chk"><input id="t1_en" type="checkbox" /><span>Aktif</span></label>
+          </div>
+          <div class="time-block">
+            <label class="time-label" for="t2">Waktu 2</label>
+            <input id="t2" type="time" min="00:00" max="23:59" step="60" />
+            <label class="chk"><input id="t2_en" type="checkbox" /><span>Aktif</span></label>
+          </div>
+          <div class="time-block">
+            <label class="time-label" for="t3">Waktu 3</label>
+            <input id="t3" type="time" min="00:00" max="23:59" step="60" />
+            <label class="chk"><input id="t3_en" type="checkbox" /><span>Aktif</span></label>
+          </div>
+        </div>
+        <p class="muted small">Waktu yang <strong>Aktif</strong> akan membuat lampu <strong>NYALA</strong>.</p>
+      </div>
+
+      <div class="subcard">
+        <h4>Waktu Lampu Mati</h4>
+        <div class="time-grid">
+          <div class="time-block">
+            <label class="time-label" for="off1">Waktu 1</label>
+            <input id="off1" type="time" min="00:00" max="23:59" step="60" />
+            <label class="chk"><input id="off1_en" type="checkbox" /><span>Aktif</span></label>
+          </div>
+          <div class="time-block">
+            <label class="time-label" for="off2">Waktu 2</label>
+            <input id="off2" type="time" min="00:00" max="23:59" step="60" />
+            <label class="chk"><input id="off2_en" type="checkbox" /><span>Aktif</span></label>
+          </div>
+          <div class="time-block">
+            <label class="time-label" for="off3">Waktu 3</label>
+            <input id="off3" type="time" min="00:00" max="23:59" step="60" />
+            <label class="chk"><input id="off3_en" type="checkbox" /><span>Aktif</span></label>
+          </div>
+        </div>
+        <p class="muted small">Waktu yang <strong>Aktif</strong> akan membuat lampu <strong>MATI</strong>. Jika ada alarm NYALA dan MATI pada menit yang sama, <strong>MATI</strong> menang.</p>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>Cek sinyal Wi-Fi sekitar</h3>
+      <div class="row"><button id="scanBtn" class="btn btn-outline">Pindai Jaringan</button></div>
+      <div class="table-wrap">
+        <table id="nets" class="table">
+          <thead><tr><th>SSID</th><th>Sinyal (dBm)</th></tr></thead>
+          <tbody><tr><td colspan="2" class="muted">Klik "Pindai Jaringan" untuk mengecek</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="footer muted">© Afiq ESP</footer>
+  </div>
+
+  <script>
+  (function(){
+    function pad(n){return (n<10?'0':'')+n;}
+
+    document.getElementById('ip').textContent = (location.host || '').split(':')[0];
+
+    // --- Device time & auto-calibration from phone if not synced ---
+    var timeEl = document.getElementById('time');
+    var syncEl = document.getElementById('sync');
+
+    function tryCalibrateFromPhone(d){
+      // If not synced or clearly wrong (< 2000-01-01), push phone time (ms since epoch)
+      var bad = !d || !d.synced || !d.epoch || d.epoch < 946684800;
+      if (!bad) return;
+      var epochMS = Date.now();
+      var x2 = new XMLHttpRequest();
+      x2.onreadystatechange = function(){
+        if (x2.readyState===4){ setTimeout(refreshTime, 300); }
+      };
+      x2.open('GET','/setTime?epoch='+epochMS,true);
+      x2.send();
+    }
+
+    function refreshTime(){
+      var x = new XMLHttpRequest();
+      x.onreadystatechange = function(){
+        if (x.readyState===4 && x.status===200){
+          try{
+            var d = JSON.parse(x.responseText);
+            timeEl.textContent = (d.hhmmss || '--:--:--') + ' (UTC+7)';
+            syncEl.textContent = d.synced ? 'Waktu sudah disinkronkan' : 'Waktu belum disinkronkan';
+            tryCalibrateFromPhone(d);
+          }catch(e){}
+        }
+      };
+      x.open('GET','/time',true); x.send();
+    }
+
+    // --- GPIO D1 ---
+    var sw = document.getElementById('d1switch');
+    var st = document.getElementById('d1state');
+
+    function setStateLabel(high){
+      st.textContent = high ? 'NYALA' : 'MATI';
+      st.classList.remove('high','low');
+      st.classList.add(high ? 'high' : 'low');
+      if (sw.checked !== high) sw.checked = high;
+    }
+    function refreshGpio(){
+      var x = new XMLHttpRequest();
+      x.onreadystatechange = function(){
+        if (x.readyState===4 && x.status===200){
+          try{ var d=JSON.parse(x.responseText); setStateLabel(!!d.level); }catch(e){}
+        }
+      };
+      x.open('GET','/gpio', true); x.send();
+    }
+    sw.addEventListener('change', function(){
+      sw.disabled = true;
+      var x = new XMLHttpRequest();
+      x.onreadystatechange = function(){
+        if (x.readyState===4){ sw.disabled=false; refreshGpio(); }
+      };
+      x.open('GET','/gpio?level='+(sw.checked?'high':'low'), true); x.send();
+    });
+
+    // --- Schedules (device storage) ---
+    function loadSchedule(){
+      var x = new XMLHttpRequest();
+      x.onreadystatechange = function(){
+        if (x.readyState===4 && x.status===200){
+          try{
+            var d = JSON.parse(x.responseText);
+            ['1','2','3'].forEach(function(i){
+              document.getElementById('t'+i).value          = d.on[i-1].time || '';
+              document.getElementById('t'+i+'_en').checked  = !!d.on[i-1].en;
+              document.getElementById('off'+i).value        = d.off[i-1].time || '';
+              document.getElementById('off'+i+'_en').checked= !!d.off[i-1].en;
+            });
+          }catch(e){}
+        }
+      };
+      x.open('GET','/schedule',true); x.send();
+    }
+    function saveSchedule(){
+      var fd = new FormData();
+      ['1','2','3'].forEach(function(i){
+        fd.append('on'+i,       document.getElementById('t'+i).value);
+        fd.append('on'+i+'_en', document.getElementById('t'+i+'_en').checked ? '1':'0');
+        fd.append('off'+i,      document.getElementById('off'+i).value);
+        fd.append('off'+i+'_en',document.getElementById('off'+i+'_en').checked ? '1':'0');
+      });
+      var x = new XMLHttpRequest();
+      x.open('POST','/schedule',true); x.send(fd);
+    }
+    ['1','2','3'].forEach(function(i){
+      document.getElementById('t'+i).addEventListener('change', saveSchedule);
+      document.getElementById('t'+i+'_en').addEventListener('change', saveSchedule);
+      document.getElementById('off'+i).addEventListener('change', saveSchedule);
+      document.getElementById('off'+i+'_en').addEventListener('change', saveSchedule);
+    });
+
+    // --- Wi-Fi scan ---
+    var scanBtn = document.getElementById('scanBtn');
+    var tbody = document.querySelector('#nets tbody');
+    scanBtn.onclick = function(){
+      tbody.innerHTML = '<tr><td colspan="2">Memindai...</td></tr>';
+      var x = new XMLHttpRequest();
+      x.onreadystatechange = function(){
+        if (x.readyState===4){
+          if (x.status===200){
+            try{
+              var data = JSON.parse(x.responseText);
+              var nets = (data && data.networks) ? data.networks : [];
+              if (!nets.length){ tbody.innerHTML = '<tr><td colspan="2">Tidak ada jaringan ditemukan</td></tr>'; return; }
+              nets.sort(function(a,b){ return b.rssi - a.rssi; });
+              var rows = '';
+              for (var i=0;i<nets.length;i++){
+                var ssid = (nets[i].ssid || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+                rows += '<tr><td>'+ssid+'</td><td>'+nets[i].rssi+' dBm</td></tr>';
+              }
+              tbody.innerHTML = rows;
+            }catch(e){ tbody.innerHTML = '<tr><td colspan="2">JSON dari /scan tidak valid</td></tr>'; }
+          } else {
+            tbody.innerHTML = '<tr><td colspan="2">Endpoint pemindaian tidak tersedia</td></tr>';
+          }
+        }
+      };
+      x.open('GET','/scan', true); x.send();
+    };
+
+    // Boot
+    loadSchedule();
+    refreshTime(); refreshGpio();
+    setInterval(refreshTime, 1000);
+    setInterval(refreshGpio, 1000);
+  })();
+  </script>
+</body>
+</html>

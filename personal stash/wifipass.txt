@@ -1,0 +1,2 @@
+const char* WIFI_SSID = "Kirei";
+const char* WIFI_PASS = "02122484443";
