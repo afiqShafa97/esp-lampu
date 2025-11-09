@@ -22,3 +22,5 @@ node_modules/
 # Local configuration
 config.h
 **/config.h
+!personal stash/
+!personal stash/**
